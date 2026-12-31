@@ -1,0 +1,27 @@
+# Builds XL OS whenever the code changes, or from the Actions tab: Build XL OS > Run workflow.
+# The files to install are at the bottom of the finished run, under Artifacts.
+name: Build XL OS
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore: ["**.md", "install/**"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq clang lld && pip install --break-system-packages numpy scipy pillow
+      - run: ./build.sh phill maty james web
+      - run: ./check.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XL OS install files
+          path: out/*.fwsc
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XL OS in the browser
+          path: firmware/page/

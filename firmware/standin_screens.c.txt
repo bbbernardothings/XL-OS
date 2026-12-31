@@ -1,0 +1,181 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* XL OS's looks: one function a screen, and the table at the end (xl_screen.h says how it works). STAND-INS, plain on
+ * purpose, until the esoteric set replaces this file: gravestones for the notes held (the drone), a field that grows
+ * (TOUCH GRASS), type for the rest. Set XL_SKELETON to 1 for the six-fingered dancer on the birthday and the meeting. */
+#ifndef XL_SKELETON
+#define XL_SKELETON 1
+#endif
+#define XL_BONE RGB(236, 230, 214)
+static const char *const XL_PC[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+
+#if XL_SKELETON
+#include "skeleton_frames.h"
+static void xl_dancer(int32_t x, int32_t y, uint32_t f, int32_t k, uint16_t c)     /* a frame, k times as big */
+{
+    const uint8_t *b = SK_FRAMES[f % SK_N];
+    uint32_t i;
+    for (i = 0; i < SK_W * SK_H; i++)
+        if (b[i >> 3] >> (i & 7u) & 1u)
+            cv_rect(x + k * (int32_t)(i % SK_W), y + k * (int32_t)(i / SK_W), k, k, c);
+}
+#endif
+static uint32_t xl_hash(uint32_t x) { x = (x ^ x >> 15) * 0x2C1B3C6Du; x = (x ^ x >> 12) * 0x297A2D39u; return x ^ x >> 15; }
+
+static void xl_wave(const xl_view_t *v, int32_t y, int32_t h, uint16_t c)          /* the sound, across the screen */
+{
+    int32_t i, a = 1, p = y;
+    for (i = 0; i < 256; i++) {
+        int32_t s = v->wave[i] < 0 ? -v->wave[i] : v->wave[i];
+        a = s > a ? s : a;
+    }
+    a = a < 3000 ? 3000 : a;
+    for (i = 0; i < 240; i += 2) {
+        int32_t q = y - v->wave[i] * h / a;
+        if (i)
+            vis_thick(i - 2, p, i, q, c);
+        p = q;
+    }
+}
+
+static void xls_drone(const xl_view_t *v)            /* a grave a note; SALT roughens the ground, DREAD sinks them */
+{
+    int32_t i, n = v->nnote, w = n > 4 ? 34 : 44, gap = n > 4 ? 4 : 12, x = 120 - (n * (w + gap) - gap) / 2;
+    int32_t sink = v->knob[1] / 6;
+    cv_text(8, 6, &FONT_L, v->sound, v->acc);
+    xl_wave(v, 76, 26, v->acc);
+    for (i = 0; i < n; i++, x += w + gap) {
+        const char *s = XL_PC[v->note[i] % 12u];
+        int32_t top = 124 + sink + (int32_t)(xl_hash(v->note[i]) % 7u), c = x + w / 2;
+        int32_t r = w / 2;
+        vis_circle(c, top + r, r, v->ink);
+        cv_rect(x, top + r, w, 80, 0);
+        cv_rect(x, top + r, 1, 190 - top - r, v->ink);
+        cv_rect(x + w - 1, top + r, 1, 190 - top - r, v->ink);
+        cv_rect(c, top + 7, 1, 13, v->ink);
+        cv_rect(c - 4, top + 11, 9, 1, v->ink);
+        cv_text(c - text_w(&FONT_S, s) / 2, top + 24, &FONT_S, s, v->acc);
+    }
+    if (!n)
+        cv_mid(150, &FONT_S, v->ed->idle, v->dim);
+    cv_rect(0, 190, 240, 1, v->dim);
+    for (i = 0; i < v->knob[2] * 2; i++)
+        cv_pset((int32_t)(xl_hash((uint32_t)i) % 240u), 191 + (int32_t)(xl_hash((uint32_t)i + 999u) % 14u), v->dim);
+    cv_text(8, 214, &FONT_S, n ? v->ed->busy : "", v->dim);
+}
+
+static void xls_sound(const xl_view_t *v)            /* any other sound: its name, the wave, the notes */
+{
+    char b[12];
+    int32_t i, x;
+    cv_text(8, 6, &FONT_L, v->sound, v->acc);
+    cv_text(8, 40, &FONT_S, v->kind, v->dim);
+    if (v->hold)
+        cv_text(232 - text_w(&FONT_S, "HOLD"), 40, &FONT_S, "HOLD", v->dim);
+    xl_wave(v, 112, 40, v->acc);
+    for (i = 0, x = 8; i < v->nnote; i++)
+        x = cv_text(x, 170, &FONT_L, XL_PC[v->note[i] % 12u], v->ink) + 12;
+    cv_text(8, 214, &FONT_S, v->ed->aura, v->dim);
+    fmt_int(b, (int32_t)v->aura);
+    cv_text(232 - text_w(&FONT_S, b), 214, &FONT_S, b, v->acc);
+}
+
+static void xls_doom(const xl_view_t *v)             /* a feed: the notes go by, newest at the bottom */
+{
+    static uint8_t feed[6];
+    static uint32_t seen, at;
+    char b[12];
+    int32_t i, up;
+    if (!v->band && v->posts != seen) {
+        for (i = 0; i < 5; i++)
+            feed[i] = feed[i + 1];
+        feed[5] = v->post;
+        seen = v->posts;
+        at = v->ms;
+    }
+    up = (int32_t)(v->ms - at) / 8;
+    up = up > 30 ? 0 : 30 - up;
+    for (i = 0; i < 6; i++) {
+        int32_t y = 44 + i * 30 + up;
+        if (!feed[i])
+            continue;
+        cv_rect(8, y + 26, 224, 1, v->dim);
+        cv_text(8, y, &FONT_L, XL_PC[feed[i] % 12u], i == 5 ? v->ink : v->acc);
+        fmt_int(b, (int32_t)(xl_hash(seen + (uint32_t)i) % 90000u));
+        cv_text(232 - text_w(&FONT_S, b), y + 7, &FONT_S, b, v->dim);
+    }
+    cv_rect(0, 0, 240, 42, 0);
+    cv_text(8, 6, &FONT_L, "DOOMSCROLL", v->acc);
+}
+
+static void xls_rot(const xl_view_t *v)              /* the word, all over the place */
+{
+    int32_t i;
+    for (i = 0; i < 9; i++) {
+        uint32_t h = xl_hash(v->seed + (uint32_t)i * 7u + v->t / 180u * (i == 4 ? 0u : 31u));
+        if (i != 4)
+            cv_text((int32_t)(h % 160u) - 60, i * 27 - 4, &FONT_S, v->word, v->dim);
+    }
+    cv_rect(0, 96, 240, 44, v->acc);
+    cv_mid(102, text_w(&FONT_L, v->word) > 232 ? &FONT_S : &FONT_L, v->word, 0);
+}
+
+static void xls_grass(const xl_view_t *v)            /* the grass grows as the sound goes; the sun goes down */
+{
+    char b[8];
+    int32_t g = 60000 - (int32_t)v->left, i, sec = (int32_t)(v->left + 999u) / 1000;   /* 0 .. 60000 */
+    vis_circle(178, 92 + g / 900, 28, v->acc);
+    vis_circle(178, 92 + g / 900, 27, v->acc);
+    cv_rect(0, 198, 240, 42, RGB(16, 36, 14));
+    for (i = 0; i < 120; i++) {
+        uint32_t h = xl_hash(v->seed + (uint32_t)i);
+        int32_t len = 5 + (int32_t)(h & 63u) * g / 60000 + g / 1500, x = i * 2;
+        int32_t sway = (isin((h >> 8) + v->ms / 6u) * (len / 8 + 1)) >> 15;
+        uint16_t c = mix565(RGB(40, 84, 30), RGB(120, 176, 76), (int32_t)(h >> 20 & 255u));
+        cv_line(x, 200, x + sway / 2, 200 - len / 2, c);
+        cv_line(x + sway / 2, 200 - len / 2, x + sway, 200 - len, c);
+    }
+    cv_text(8, 6, &FONT_L, v->ed->grass, v->acc);
+    fmt_int(b, sec);
+    cv_rect(8, 44, (int32_t)(v->left / 300u), 4, v->acc);
+    cv_text(214, 38, &FONT_S, b, v->ink);
+}
+
+static void xls_egg(const xl_view_t *v)              /* HAPPY 40TH PHILL */
+{
+    uint32_t i;
+    for (i = 0; i < 90u; i++) {
+        uint32_t h = xl_hash(v->seed + i);
+        cv_rect((int32_t)(h % 240u), (int32_t)((h >> 12) + v->t / 6u) % 240, 3, 3, i & 1u ? v->acc : v->ink);
+    }
+#if XL_SKELETON
+    xl_dancer(70, 66, 4u + (v->t / 300u & 1u), 2, v->ink);
+#endif
+    cv_mid(8, &FONT_L, "HAPPY 40TH", v->acc);
+    cv_mid(196, &FONT_L, "PHILL", v->acc);
+}
+
+static void xls_meeting(const xl_view_t *v)          /* the three of them; the one we go to is lit */
+{
+    int32_t i;
+    cv_mid(6, &FONT_S, "BAND MEETING", v->ink);
+    for (i = 0; i < 3; i++) {
+        const edition_t *e = &EDITIONS[i];
+        uint16_t c = i == v->edition ? e->acc : e->dim;
+        int32_t x = 8 + i * 78;
+#if XL_SKELETON
+        xl_dancer(x + 12, 60, i == v->edition ? 4u + (v->t / 300u & 1u) : 0u, 1, c);
+#endif
+        cv_text(x + 37 - text_w(&FONT_S, e->who) / 2, 130, &FONT_S, e->who, c);
+        cv_text(x + 37 - text_w(&FONT_S, e->plays) / 2, 148, &FONT_S, e->plays, c);
+    }
+    cv_mid(190, &FONT_L, v->ed->title, v->acc);
+}
+
+static const xl_screen_t XL_SCREEN[XL_NSCR] = {
+    [XL_S_AMBIENT] = {xls_sound, 72, 204, 40}, [XL_S_DRONE] = {xls_drone, 48, 206, 40},
+    [XL_S_POST] = {xls_sound, 72, 204, 40},    [XL_S_PSYCH] = {xls_sound, 72, 204, 40},
+    [XL_S_IDM] = {xls_sound, 72, 204, 40},     [XL_S_GLITCH] = {xls_sound, 72, 204, 40},
+    [XL_S_BASS] = {xls_sound, 72, 204, 40},    [XL_S_DOOM] = {xls_doom, 0, 240, 40},
+    [XL_S_ROT] = {xls_rot, 0, 240, 180},       [XL_S_GRASS] = {xls_grass, 0, 240, 80},
+    [XL_S_EGG] = {xls_egg, 0, 240, 80},        [XL_S_MEETING] = {xls_meeting, 60, 122, 150},
+};
