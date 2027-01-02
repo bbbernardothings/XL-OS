@@ -176,3 +176,28 @@ s = p.read_text()
 old = "static void fm1_led_key(uint32_t id, int on)\n{\n    uint32_t p, r;\n"
 assert s.count(old) == 1
 p.write_text(s.replace(old, old + "    if (id == 12u) {                               /* PLAY: its green LED */\n        fm1_led[8] = (uint8_t)(on ? fm1_led[8] | 2u : fm1_led[8] & ~2u);\n        return;\n    }\n"))
+
+# macOS 13 to 15 show no audio input while MIDI is USB interface 1, between audio control and audio streaming (SLOOP 2.7.2's order in
+# the AC collection does not help there): the audio streaming interface goes first and MIDI last, as Felucca 1.8.3 does (78ad72c,
+# its issue #67). bcdDevice +0.80, as there, so a computer that has seen the old layout reads the new one. The update loader (no audio) keeps its bytes
+p = fw / "usb.c"
+s = p.read_text()
+a = s.index("    9, 4, 1, 0, 2, 1, 3, 0, 0,\n")
+b = s.index("#if FELUCCA_UAC\n    9, 4, UAC_AS_IF, 0, 0, 1, 2, 0, 0,")
+c = s.index("#if FELUCCA_CDC\n    8, 0x0B, CDC_IF, 2, 2, 2, 1, 0,")
+s = s[:a] + s[b:c] + s[a:b].replace("9, 4, 1, 0, 2, 1, 3, 0, 0,", "9, 4, 1 + FELUCCA_UAC, 0, 2, 1, 3, 0, 0,   /* MIDI streaming: the last of the audio function */") + s[c:]
+p.write_text(s)
+sub("usb.c", "#define UAC_AS_IF 2u", "#define UAC_AS_IF 1u")
+sub("usb.c", "31, 0, 2, UAC_AS_IF, 1,", "31, 0, 2, UAC_AS_IF, 2,")
+sub("usb.c", "#define UAC_BCD_AS (0x08 * FELUCCA_UAC)", "#define UAC_BCD_AS (0x88 * FELUCCA_UAC)")
+sub("usb.c", "/* IF2 audio streaming, alt 0: no bandwidth */", "/* IF1 audio streaming, alt 0: no bandwidth */")
+sub("usb.c", "/* interfaces: 0 audio control, 1 MIDI streaming, 2 audio streaming (FELUCCA_UAC), then CDC's two.", "/* interfaces: 0 audio control, 1 audio streaming (FELUCCA_UAC), 2 MIDI streaming (1 without audio), then CDC's two.")
+p = out / "tests/uac_test.c"                           # SLOOP's test of it: the new order and version, and that order checked
+s = p.read_text()
+for old, new in (("(dv[12] & 0xF0u) == (RATES", "(dv[12] & 0x70u) == (RATES"),
+                 ("(dv[12] & 0x0Eu) == 0x08u);", "(dv[12] & 0x8Eu) == 0x88u);"),
+                 ("    check(\"AC collection: the MIDI", "    check(\"interfaces: audio control 0, audio streaming 1, MIDI 2 (macOS 13 to 15)\", if_sub[0] == 1 && if_sub[1] == 2 && if_sub[2] == 3 &&\n"
+                  "          coll[0] == 1 && coll[1] == 2 && UAC_AS_IF == 1u);\n    check(\"AC collection: the MIDI")):
+    assert s.count(old) == 1, old
+    s = s.replace(old, new)
+p.write_text(s)

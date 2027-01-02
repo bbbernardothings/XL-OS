@@ -118,3 +118,8 @@ After the first jam on the FM-1, 2026-12-28
 - test11 used SLOOP's strongest backlight, a 2 us pulse (1/48 of a lit LED): too faint to see the colours on a real FM-1.
 - test12: lit for whole columns in 1 frame of 8, 4 or 2 (LOW, MID, HIGH in SLOOP's MENU > LIGHTS; add_xlos.py, the end). No processor time. MID is the start, so what is on is 4 times as bright. Test cases `glow` and tests/scan.c.
 - test13: PLAY has two LEDs, red at its key and green at column 8, row PA9 (Felucca's `LED_PLAY_GREEN`). SLOOP drives the red one; the FM-1's own firmware shows green, and so does XL OS now, idle, playing and in the studio.
+
+## USB audio on a Mac, 2027-01-02 (test14)
+- The FM-1 showed on the Mac over MIDI but not as an audio input. macOS 13 to 15 show no USB audio device while MIDI is interface 1, between audio control and audio streaming. SLOOP 2.8.5 still has that order (its issues 230 and 257); Felucca fixed it in 1.8.3 (78ad72c, its issue 67).
+- `add_xlos.py`, the end: audio streaming is interface 1, MIDI 2; bcdDevice 3.A8 (was 3.28), so a computer reads the new layout afresh. Nothing else in the firmware changes.
+- Checked in simulation: SLOOP's `uac_test` with that order added (5 variants), run.sh, storage, recovery, OTA, loader to and from SLOOP 2.8.5. Confirmed on a Mac with Ableton the same day.

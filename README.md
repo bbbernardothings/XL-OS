@@ -30,6 +30,10 @@ All three hold the same thing. The only difference is which edition comes up whe
 
 **3. Install it.** In FM-SWITCH open **Firmwares**, click **+** and pick the file. Then open it from the list and install. It takes about a minute and the screen goes dark while it works. Leave it plugged in and switched on until it finishes.
 
+## Record it in Ableton
+
+The FM-1 is also an audio input and a MIDI keyboard over the same USB cable, with no driver. On the Mac it's called **Felucca**. In Ableton, open **Settings > Audio** and pick it as the Audio Input Device. MASTER sets the recording level too. If it isn't there, unplug the FM-1 and plug it back in.
+
 ## Swap between firmwares
 
 The FM-1 holds one firmware at a time. FM-SWITCH keeps your collection on the Mac, so you can go from XL OS to something else and back again.
